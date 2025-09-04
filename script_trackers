@@ -1,0 +1,51 @@
+#!/bin/bash
+#
+# Script para adicionar trackers públicos a todos os torrents do Transmission
+# Requer: transmission-cli (sudo apt install transmission-cli)
+# Uso: ./update_trackers.sh [HOST] [PORT] [USER] [PASS]
+# Exemplo: ./update_trackers.sh localhost 9091 usuario senha
+#
+
+HOST=${1:-localhost}
+PORT=${2:-9091}
+USER=$3
+PASS=$4
+
+# Lista de trackers públicos (podes editar conforme necessário)
+TRACKERS=$(cat <<EOF
+udp://tracker.opentrackr.org:1337/announce
+http://tracker.opentrackr.org:1337/announce
+udp://open.stealth.si:80/announce
+udp://exodus.desync.com:6969/announce
+udp://explodie.org:6969/announce
+udp://tracker.openbittorrent.com:6969/announce
+http://tracker.openbittorrent.com:80/announce
+udp://open.demonii.com:1337/announce
+udp://tracker.coppersurfer.tk:6969/announce
+udp://tracker.internetwarriors.net:1337/announce
+udp://tracker.leechers-paradise.org:6969/announce
+udp://tracker.cyberia.is:6969/announce
+udp://tracker.torlook.info:80/announce
+udp://tracker2.italia.it:6969/announce
+udp://p4p.arenabg.com:1337/announce
+udp://retracker.hotplug.ru:2710/announce
+EOF
+)
+
+# Obter lista de IDs dos torrents
+TORRENTS=$(transmission-remote "$HOST:$PORT" -n "$USER:$PASS" -l | awk 'NR>1 {print $1}' | grep -E '^[0-9]+$')
+
+if [ -z "$TORRENTS" ]; then
+    echo "Nenhum torrent encontrado."
+    exit 1
+fi
+
+# Adicionar trackers a cada torrent
+for ID in $TORRENTS; do
+    echo ">>> Atualizando torrent ID $ID..."
+    while read -r TR; do
+        [ -n "$TR" ] && transmission-remote "$HOST:$PORT" -n "$USER:$PASS" -t "$ID" -td "$TR"
+    done <<< "$TRACKERS"
+done
+
+echo "✅ Trackers adicionados a todos os torrents!"
